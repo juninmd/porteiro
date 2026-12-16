@@ -167,7 +167,10 @@ impl AppKiller for SysinfoKiller {
         if names.is_empty() {
             return Vec::new();
         }
-        let mut sys = sysinfo::System::new();
+        // sysinfo 0.40 returns Err on an unsupported OS; there is nothing to kill then, as before.
+        let Ok(mut sys) = sysinfo::System::new() else {
+            return Vec::new();
+        };
         sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
         sys.processes()
             .values()
