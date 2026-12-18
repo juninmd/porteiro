@@ -65,10 +65,15 @@ impl EventLog {
         Ok(())
     }
 
+    fn parse_all(&self) -> Vec<Event> {
+        // Lossy decode: one invalid byte or damaged line (crash mid-write) must not hide the rest of the history.
+        let bytes = fs::read(&self.path).unwrap_or_default();
+        String::from_utf8_lossy(&bytes).lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+    }
+
     fn read_all(&self) -> Vec<Event> {
-        let text = fs::read_to_string(&self.path).unwrap_or_default();
-        // A damaged line (crash mid-write) must not hide the rest of the history.
-        text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+        let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        self.parse_all()
     }
 
     /// Newest first.
@@ -89,12 +94,14 @@ impl EventLog {
 
     /// Keeps the newest `max_events` and returns the screenshot files that belonged to dropped events.
     pub fn prune(&mut self) -> io::Result<Vec<String>> {
-        self.since_prune = 0;
         let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
-        let all = self.read_all();
+        self.since_prune = 0;
+        let mut all = self.parse_all();
         if all.len() <= self.max_events {
             return Ok(Vec::new());
         }
+        // File order is not time order: evidence is appended only after the slow capture finishes.
+        all.sort_by_key(|e| e.at_ms);
         let cut = all.len() - self.max_events;
         let dropped: Vec<String> = all[..cut].iter().flat_map(|e| e.shots.clone()).collect();
         let body: String = all[cut..].iter().filter_map(|e| serde_json::to_string(e).ok()).map(|l| l + "\n").collect();
@@ -148,6 +155,29 @@ mod tests {
         fs::OpenOptions::new().append(true).open(&path).unwrap().write_all(b"{\"id\":\"half\n").unwrap();
         log.append(&ev(2, &[])).unwrap();
         assert_eq!(log.count(), 2);
+    }
+
+    #[test]
+    fn invalid_utf8_does_not_hide_the_rest_of_the_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("events.jsonl");
+        let mut log = EventLog::new(path.clone(), 10);
+        log.append(&ev(1, &[])).unwrap();
+        fs::OpenOptions::new().append(true).open(&path).unwrap().write_all(b"\xff\xfe\n").unwrap();
+        log.append(&ev(2, &[])).unwrap();
+        assert_eq!(log.count(), 2);
+        assert_eq!(log.list(0, 10).iter().map(|e| e.at_ms).collect::<Vec<_>>(), vec![2, 1]);
+    }
+
+    #[test]
+    fn prune_keeps_the_newest_by_event_time_not_file_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = EventLog::new(dir.path().join("events.jsonl"), 2);
+        log.append(&ev(3, &[])).unwrap();
+        log.append(&ev(1, &["old.jpg"])).unwrap();
+        log.append(&ev(2, &[])).unwrap();
+        assert_eq!(log.prune().unwrap(), vec!["old.jpg"]);
+        assert_eq!(log.list(0, 10).iter().map(|e| e.at_ms).collect::<Vec<_>>(), vec![3, 2]);
     }
 
     #[test]
