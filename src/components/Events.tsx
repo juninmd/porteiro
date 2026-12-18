@@ -59,6 +59,8 @@ export function Events({ eventCount }: { eventCount: number }) {
   // Evidence is written a few seconds after the event, so reload whenever the backend's count moves.
   // biome-ignore lint/correctness/useExhaustiveDependencies: eventCount is the trigger, not a value read here
   const reload = useCallback(async () => {
+    // The window may be hidden to the tray; avoid IPC work until it is visible again.
+    if (document.hidden) return;
     try {
       const page = await api.events(0, PAGE);
       setEvents((prev) => mergeEvents(page, prev));
@@ -71,7 +73,14 @@ export function Events({ eventCount }: { eventCount: number }) {
   useEffect(() => {
     reload();
     const id = setInterval(reload, 4000);
-    return () => clearInterval(id);
+    const wake = () => {
+      if (!document.hidden) void reload();
+    };
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", wake);
+    };
   }, [reload]);
 
   const loadMore = async () => {
