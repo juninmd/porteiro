@@ -42,30 +42,37 @@ export default function App() {
             {status.locked ? "Bloqueado" : "Liberado"}
           </span>
         </h1>
-        <nav aria-label="Seções" className="flex gap-1">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-current={tab === t.id ? "page" : undefined}
-              onClick={() => setTab(t.id)}
-              className={`rounded-lg px-4 py-2 text-sm ${tab === t.id ? "bg-raised font-semibold text-ink" : "text-mute hover:text-ink"}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        {!status.needs_setup && (
+          <nav aria-label="Seções" className="flex gap-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-current={tab === t.id ? "page" : undefined}
+                onClick={() => setTab(t.id)}
+                className={`rounded-lg px-4 py-2 text-sm ${tab === t.id ? "bg-raised font-semibold text-ink" : "text-mute hover:text-ink"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        )}
       </header>
 
       <Alerts alerts={alertsFor(status)} />
 
       <main className="flex-1">
-        {status.needs_setup && <Setup onStatus={apply} />}
-        {!status.needs_setup && tab === "home" && <StatusPanel status={status} onStatus={apply} />}
-        {!status.needs_setup && tab === "sites" && <Sites status={status} onStatus={apply} />}
-        {!status.needs_setup && tab === "log" && <Events eventCount={status.event_count} />}
-        {!status.needs_setup && tab === "telegram" && <Telegram helloEnabled={status.hello_enabled} />}
-        {!status.needs_setup && tab === "settings" && <Settings status={status} onStatus={apply} />}
+        {status.needs_setup ? (
+          <Setup onStatus={apply} />
+        ) : (
+          <>
+            {tab === "home" && <StatusPanel status={status} onStatus={apply} />}
+            {tab === "sites" && <Sites status={status} onStatus={apply} />}
+            {tab === "log" && <Events eventCount={status.event_count} />}
+            {tab === "telegram" && <Telegram helloEnabled={status.hello_enabled} />}
+            {tab === "settings" && <Settings status={status} onStatus={apply} />}
+          </>
+        )}
       </main>
     </div>
   );

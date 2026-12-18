@@ -8,22 +8,38 @@ function usePoll<T>(read: () => Promise<T>, failure: string) {
 
   useEffect(() => {
     let live = true;
+    let running = false;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
-      try {
-        const next = await read();
-        if (live) {
-          setValue(next);
-          setError(null);
+      if (!live) return;
+      // Closing the window only hides it to the tray; skip IPC calls until it is visible again.
+      if (!document.hidden) {
+        running = true;
+        try {
+          const next = await read();
+          if (live) {
+            setValue(next);
+            setError(null);
+          }
+        } catch (e) {
+          if (live) setError(e instanceof Error ? e.message : failure);
+        } finally {
+          running = false;
         }
-      } catch (e) {
-        if (live) setError(e instanceof Error ? e.message : failure);
       }
       if (live) timer = setTimeout(poll, 1000);
     };
+    const wake = () => {
+      if (!document.hidden && !running) {
+        clearTimeout(timer);
+        timer = setTimeout(poll, 0);
+      }
+    };
+    document.addEventListener("visibilitychange", wake);
     poll();
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", wake);
       clearTimeout(timer);
     };
   }, [read, failure]);
