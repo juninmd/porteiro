@@ -2,6 +2,8 @@
 use serde::Serialize;
 use std::time::Instant;
 
+pub const WEEK_SECS: u32 = 7 * 86_400;
+
 pub trait Clock: Send {
     /// Unix seconds; used for timestamps and for the window that must survive a restart.
     fn wall(&self) -> i64;
@@ -11,6 +13,12 @@ pub trait Clock: Send {
     }
     /// Seconds since start; immune to clock changes, used for every in-process deadline.
     fn mono(&self) -> u64;
+    /// Seconds since Sunday 00:00 on the wall clock the person reads; the focus routine runs on it.
+    /// The default has no time zone and is only good for tests.
+    fn week_secs(&self) -> u32 {
+        // 1970-01-01 was a Thursday.
+        (self.wall() + 4 * 86_400).rem_euclid(WEEK_SECS.into()) as u32
+    }
 }
 
 pub struct SystemClock(Instant);
@@ -36,6 +44,16 @@ impl Clock for SystemClock {
     }
     fn mono(&self) -> u64 {
         self.0.elapsed().as_secs()
+    }
+    #[cfg(windows)]
+    fn week_secs(&self) -> u32 {
+        // SAFETY: SYSTEMTIME is plain integers, and GetLocalTime only writes to the struct it is given.
+        let now = unsafe {
+            let mut now = std::mem::zeroed();
+            windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut now);
+            now
+        };
+        u32::from(now.wDayOfWeek) * 86_400 + u32::from(now.wHour) * 3600 + u32::from(now.wMinute) * 60 + u32::from(now.wSecond)
     }
 }
 

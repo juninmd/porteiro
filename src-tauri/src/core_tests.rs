@@ -185,3 +185,44 @@ fn a_failing_layer_is_reported_logged_once_and_retried_after_the_backoff() {
     h.core.tick();
     assert!(h.core.status().layers.iter().all(|l| l.ok));
 }
+
+/// Monday to Friday from 09:00. The harness starts on a Friday, 08:00 (`START_WALL`).
+fn focus_from_nine() -> crate::config::ScheduleConfig {
+    crate::config::ScheduleConfig { enabled: true, start_hour: 9, end_hour: 18, days: vec![1, 2, 3, 4, 5] }
+}
+
+#[test]
+fn an_unlock_window_ends_when_the_focus_routine_starts() {
+    let mut h = harness();
+    h.core.set_schedule("1406", Some(focus_from_nine())).unwrap();
+    let status = h.core.unlock("1406", Some(120)).unwrap();
+    assert_eq!(status.unlock_remaining_secs, Some(3600), "two hours asked for at 08:00 stop at 09:00");
+    h.advance(3601);
+    h.core.tick();
+    assert!(blocked(&h) && h.core.status().locked);
+}
+
+#[test]
+fn turning_the_routine_on_shortens_the_window_already_open() {
+    let mut h = harness();
+    h.core.unlock("1406", Some(120)).unwrap();
+    let status = h.core.set_schedule("1406", Some(focus_from_nine())).unwrap();
+    assert_eq!(status.unlock_remaining_secs, Some(3600));
+    let h = h.restart();
+    assert_eq!(h.core.status().unlock_remaining_secs, Some(3600), "the shorter window is what a restart restores");
+}
+
+#[test]
+fn the_routine_leaves_other_windows_alone() {
+    let mut h = harness();
+    h.core.set_schedule("1406", Some(focus_from_nine())).unwrap();
+    assert_eq!(h.core.unlock("1406", Some(30)).unwrap().unlock_remaining_secs, Some(1800), "ends before 09:00");
+    h.core.relock();
+    h.advance(2 * 3600);
+    assert_eq!(h.core.unlock("1406", Some(120)).unwrap().unlock_remaining_secs, Some(7200), "Friday 10:00: the next start is on Monday");
+    h.core.relock();
+    let off = crate::config::ScheduleConfig { enabled: false, ..focus_from_nine() };
+    h.core.set_schedule("1406", Some(off)).unwrap();
+    h.advance(3 * 86_400 - 2 * 3600);
+    assert_eq!(h.core.unlock("1406", Some(120)).unwrap().unlock_remaining_secs, Some(7200), "a routine that is off cuts nothing");
+}

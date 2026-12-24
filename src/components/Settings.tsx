@@ -1,7 +1,10 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "../api";
-import type { Status } from "../types";
+import { routineStart } from "../format";
+import type { ScheduleInfo, Status } from "../types";
 import { usePasswordPrompt } from "./PasswordDialog";
+
+const WORKDAY: ScheduleInfo = { enabled: true, start_hour: 8, end_hour: 18, days: [1, 2, 3, 4, 5] };
 
 function ChangePassword({ onStatus }: { onStatus: (s: Status) => void }) {
   const [current, setCurrent] = useState("");
@@ -79,6 +82,7 @@ function ChangePassword({ onStatus }: { onStatus: (s: Status) => void }) {
 
 export function Settings({ status, onStatus }: { status: Status; onStatus: (s: Status) => void }) {
   const { ask, dialog } = usePasswordPrompt((s) => s && onStatus(s), status.hello_enabled);
+  const routine = status.schedule?.enabled ? status.schedule : null;
 
   return (
     <div className="space-y-10">
@@ -149,29 +153,25 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
 
       <section aria-labelledby="schedule-section">
         <h2 id="schedule-section" className="mb-3 text-lg font-semibold">
-          Rotina e Agendamento de Foco
+          Rotina de foco
         </h2>
         <p className="mb-3 text-sm text-mute">
-          {status.schedule?.enabled
-            ? `Ativado: bloqueio automático das ${String(status.schedule.start_hour).padStart(2, "0")}:00 às ${String(status.schedule.end_hour).padStart(2, "0")}:00.`
-            : "Defina um intervalo de horário diário para garantir foco contínuo."}
+          {routine
+            ? `Ativada: às ${routineStart(routine.start_hour, routine.days)}, a liberação que estiver aberta termina. Depois disso, os sites só voltam com a senha.`
+            : `Às ${routineStart(WORKDAY.start_hour, WORKDAY.days)}, encerra a liberação que estiver aberta. Depois disso, os sites só voltam com a senha.`}
         </p>
         <button
           type="button"
-          onClick={() => {
-            const currentlyEnabled = status.schedule?.enabled ?? false;
-            const next = currentlyEnabled
-              ? null
-              : { enabled: true, start_hour: 8, end_hour: 18, days: [1, 2, 3, 4, 5] };
+          onClick={() =>
             ask({
-              title: currentlyEnabled ? "Desativar agendamento de rotina" : "Ativar agendamento (08:00 às 18:00)",
-              hint: "Alterar a rotina de foco exige confirmação com a senha.",
-              run: (auth) => api.setSchedule(auth, next),
-            });
-          }}
+              title: routine ? "Desativar a rotina de foco" : "Ativar a rotina de foco",
+              hint: routine ? "As liberações voltam a durar o tempo escolhido." : undefined,
+              run: (auth) => api.setSchedule(auth, routine ? null : WORKDAY),
+            })
+          }
           className="rounded-lg border border-line px-4 py-2 text-sm text-ink hover:bg-raised"
         >
-          {status.schedule?.enabled ? "Desativar Rotina de Foco" : "Ativar Rotina Comercial (08h às 18h)"}
+          {routine ? "Desativar rotina" : "Ativar rotina"}
         </button>
       </section>
 

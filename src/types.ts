@@ -3,6 +3,7 @@ export type LayerStatus = { name: string; ok: boolean; error: string | null };
 
 export type ServiceInfo = { id: string; name: string; enabled: boolean; domains: string[] };
 
+/** `days`: 0 is Sunday; empty means every day. An open window ends at `start_hour`. */
 export type ScheduleInfo = {
   enabled: boolean;
   start_hour: number;

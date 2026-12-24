@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { formatCountdown, formatWhen, groupCode, KINDS, orderShots, shotKind, spokenCountdown } from "./format";
+import {
+  formatCountdown,
+  formatWhen,
+  groupCode,
+  KINDS,
+  orderShots,
+  routineStart,
+  shotKind,
+  spokenCountdown,
+} from "./format";
 
 describe("formatCountdown", () => {
   test("minutes and zero-padded seconds", () => {
@@ -42,4 +51,10 @@ describe("shots", () => {
   test("every kind the backend can emit has a label", () => {
     expect(Object.keys(KINDS)).toHaveLength(13);
   });
+});
+
+test("the focus routine says when it starts", () => {
+  expect(routineStart(8, [1, 2, 3, 4, 5])).toBe("08:00, de segunda a sexta");
+  expect(routineStart(9, [])).toBe("09:00, todos os dias");
+  expect(routineStart(22, [6, 0])).toBe("22:00, domingo, sábado");
 });
