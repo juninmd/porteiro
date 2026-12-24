@@ -57,11 +57,20 @@ export function Setup({ onStatus }: { onStatus: (s: Status) => void }) {
             className={field}
           />
         </label>
+        <div id="setup-camera" className="rounded-lg border border-amber/50 bg-amber/10 px-4 py-3 text-sm text-ink">
+          <p className="font-semibold">O Porteiro usa a webcam e captura a tela</p>
+          <p className="mt-1 text-mute">
+            Isso acontece ao definir esta senha e, depois, quando alguém libera o acesso, erra a senha, desbloqueia o
+            Windows ou muda a proteção. As imagens ficam neste PC, na aba Registro. A foto da webcam só sai daqui se
+            você conectar o Telegram.
+          </p>
+        </div>
         <p role="alert" className="min-h-5 text-sm text-danger">
           {mismatch ? "As senhas não conferem." : error}
         </p>
         <button
           type="submit"
+          aria-describedby="setup-camera"
           disabled={busy || password.length < 4 || password !== again}
           className="rounded-lg bg-amber px-5 py-2 text-base font-semibold text-bg disabled:opacity-50"
         >
