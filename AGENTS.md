@@ -16,7 +16,7 @@ Porteiro: a Windows-only app that blocks sites and locks a PC behind a password,
 - OS access is injected (`Layer`, `Capturer`, `AppKiller`, `Clock`), so `core_tests.rs` runs with fakes
 
 ## Commands
-- `bun run lint` (Biome), `bun run typecheck`, `bun test`, `cd src-tauri && cargo test --lib`
+- `bun run lint` (Biome), `bun run typecheck`, `bun test`, `cd src-tauri && cargo test --lib`. CI runs the last one on Windows (`rust.yml`)
 - Never run `cargo test --release`
 - Format: `bun run format`
 
