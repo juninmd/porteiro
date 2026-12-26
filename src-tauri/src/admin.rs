@@ -67,12 +67,18 @@ impl Core {
     }
 
     pub fn set_schedule(&mut self, proof: impl Into<Proof>, schedule: Option<crate::config::ScheduleConfig>) -> Result<Status, ApiError> {
-        self.authorize(proof, "alterar o agendamento")?;
+        if schedule.as_ref().is_some_and(|s| !s.is_valid()) {
+            return Err(ApiError::new("invalid_schedule", "horário ou dia inválido"));
+        }
+        self.authorize(proof, "alterar a rotina de foco")?;
         let detail = match &schedule {
-            Some(s) if s.enabled => format!("agendamento ativado: {:02}h às {:02}h", s.start_hour, s.end_hour),
-            _ => "agendamento desativado".to_string(),
+            Some(s) if s.enabled => format!("rotina de foco ativada: encerra a liberação às {:02}h", s.start_hour),
+            _ => "rotina de foco desativada".to_string(),
         };
         self.cfg.schedule = schedule;
+        if self.end_window_at_focus().is_some() {
+            self.save_state();
+        }
         self.changed(detail)
     }
 
@@ -285,6 +291,8 @@ mod tests {
         let sched = ScheduleConfig { enabled: true, start_hour: 9, end_hour: 18, days: vec![1, 2, 3, 4, 5] };
         let st = h.core.set_schedule("1406", Some(sched)).unwrap();
         assert!(st.schedule.as_ref().unwrap().enabled);
+        let broken = ScheduleConfig { enabled: true, start_hour: 24, end_hour: 18, days: vec![] };
+        assert_eq!(h.core.set_schedule("1406", Some(broken)).unwrap_err().code, "invalid_schedule");
         let st = h.core.set_schedule("1406", None).unwrap();
         assert!(st.schedule.is_none());
     }

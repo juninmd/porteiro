@@ -266,10 +266,28 @@ impl Core {
         self.deadline = Some(self.clock.mono() + u64::from(minutes) * 60);
         self.st.unlocked_until = Some(self.clock.wall() + i64::from(minutes) * 60);
         self.st.seen_wall = Some(self.clock.wall());
+        let cut = self.end_window_at_focus();
         self.save_state();
         self.reapply(false);
-        self.log(Kind::UnlockOk, format!("acesso liberado por {minutes} min"), true);
+        let detail = match cut {
+            Some(hour) => format!("acesso liberado até a rotina de foco das {hour:02}h"),
+            None => format!("acesso liberado por {minutes} min"),
+        };
+        self.log(Kind::UnlockOk, detail, true);
         Ok(self.status())
+    }
+
+    /// An open window never runs into the focus routine. Returns the hour that cut it short; the caller saves.
+    pub(crate) fn end_window_at_focus(&mut self) -> Option<u8> {
+        let schedule = self.cfg.schedule.as_ref()?;
+        let left = schedule.secs_until_start(self.clock.week_secs())?;
+        if self.remaining()? <= left {
+            return None;
+        }
+        let hour = schedule.start_hour;
+        self.deadline = Some(self.clock.mono() + left);
+        self.st.unlocked_until = Some(self.clock.wall() + left as i64);
+        Some(hour)
     }
 
     /// Locking never needs a password.

@@ -32,7 +32,11 @@ pub enum Credential {
 }
 
 async fn ask_hello(app: &AppHandle, hello: &HelloState<'_>, reason: String) -> Result<Verdict, ApiError> {
+    #[cfg(windows)]
     let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
+    // No Windows Hello outside Windows; this only lets the rules be tested on any machine.
+    #[cfg(not(windows))]
+    let hwnd = 0;
     let verifier = hello.inner().clone();
     tauri::async_runtime::spawn_blocking(move || verifier.verify(hwnd, &reason))
         .await
@@ -121,7 +125,7 @@ pub async fn remove_custom_app(app: AppHandle, core: CoreState<'_>, hello: Hello
 
 #[tauri::command]
 pub async fn set_schedule(app: AppHandle, core: CoreState<'_>, hello: HelloState<'_>, auth: Credential, schedule: Option<crate::config::ScheduleConfig>) -> Result<Status, ApiError> {
-    let proof = prove(&app, &core, &hello, auth, "alterar o agendamento").await?;
+    let proof = prove(&app, &core, &hello, auth, "alterar a rotina de foco").await?;
     lock(&core).set_schedule(proof, schedule)
 }
 

@@ -161,9 +161,7 @@ export function StatusPanel({ status, onStatus }: { status: Status; onStatus: (s
           <div className="rounded-xl border border-line/50 bg-raised p-4">
             <p className="text-xs text-mute">Rotina de Foco</p>
             <p className="mt-1 text-sm font-bold text-ink">
-              {status.schedule?.enabled
-                ? `${status.schedule.start_hour}h às ${status.schedule.end_hour}h`
-                : "Desativada"}
+              {status.schedule?.enabled ? `Bloqueia às ${status.schedule.start_hour}h` : "Desativada"}
             </p>
           </div>
         </div>

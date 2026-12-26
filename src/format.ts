@@ -24,6 +24,20 @@ export function formatWhen(epochMs: number, now: Date = new Date()): string {
   return sameDay ? `hoje ${time}` : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${time}`;
 }
 
+const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** When the focus routine starts: "08:00, de segunda a sexta". No days means every day, as in the backend. */
+export function routineStart(hour: number, days: number[]): string {
+  const picked = [...new Set(days)].sort((a, b) => a - b);
+  const when =
+    picked.length === 0 || picked.length === 7
+      ? "todos os dias"
+      : picked.join() === "1,2,3,4,5"
+        ? "de segunda a sexta"
+        : picked.map((d) => DAYS[d]).join(", ");
+  return `${String(hour).padStart(2, "0")}:00, ${when}`;
+}
+
 export type Tone = "ok" | "info" | "warn" | "danger";
 export type Group = "access" | "alert" | "windows" | "system";
 
