@@ -14,10 +14,18 @@ export class ApiError extends Error {
 
 type RawError = { code?: string; message?: string; retry_after?: number | null; attempts_left?: number | null };
 
-function toApiError(e: unknown): ApiError {
+/** A refused password or Windows Hello also says how many tries are left before the lockout. */
+function messageOf(raw: RawError): string {
+  const message = raw.message ?? "erro desconhecido";
+  if (!raw.attempts_left) return message;
+  const left = raw.attempts_left === 1 ? "Resta 1 tentativa" : `Restam ${raw.attempts_left} tentativas`;
+  return `${message.charAt(0).toUpperCase()}${message.slice(1)}. ${left} antes do bloqueio temporário.`;
+}
+
+export function toApiError(e: unknown): ApiError {
   if (typeof e === "object" && e !== null && "code" in e) {
     const raw = e as RawError;
-    return new ApiError(raw.code ?? "internal", raw.message ?? "erro desconhecido", raw.retry_after, raw.attempts_left);
+    return new ApiError(raw.code ?? "internal", messageOf(raw), raw.retry_after, raw.attempts_left);
   }
   return new ApiError("internal", typeof e === "string" ? e : "falha ao falar com o app");
 }

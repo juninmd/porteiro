@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, api, password as asPassword, hello } from "../api";
 import { formatCountdown, spokenCountdown } from "../format";
 import type { Credential, Status } from "../types";
@@ -10,7 +10,17 @@ function UnlockForm({ status, onStatus }: { status: Status; onStatus: (s: Status
   const [minutes, setMinutes] = useState(status.unlock_minutes);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const lockedOut = status.lockout_secs !== null;
+
+  // When the wait ends its message is stale, and disabling the field dropped the keyboard focus.
+  useEffect(() => {
+    if (!lockedOut) return;
+    return () => {
+      setError(null);
+      if (document.activeElement === document.body) inputRef.current?.focus();
+    };
+  }, [lockedOut]);
 
   const attempt = async (auth: Credential) => {
     setBusy(true);
@@ -41,7 +51,10 @@ function UnlockForm({ status, onStatus }: { status: Status; onStatus: (s: Status
         Senha para liberar
         <input
           id="unlock-pw"
+          ref={inputRef}
           type="password"
+          aria-invalid={error !== null}
+          aria-describedby="unlock-error"
           autoComplete="off"
           value={password}
           disabled={lockedOut}
@@ -81,8 +94,16 @@ function UnlockForm({ status, onStatus }: { status: Status; onStatus: (s: Status
           Liberar com Windows Hello
         </button>
       )}
-      <p role="alert" className="min-h-5 text-sm text-danger sm:col-span-3">
-        {lockedOut ? `Muitas tentativas. Aguarde ${formatCountdown(status.lockout_secs ?? 0)}.` : error}
+      <p id="unlock-error" role="alert" className="min-h-5 text-sm text-danger sm:col-span-3">
+        {lockedOut ? (
+          <>
+            {/* The clock changes every second; a screen reader hears the wait in minutes instead. */}
+            <span aria-hidden="true">Muitas tentativas. Aguarde {formatCountdown(status.lockout_secs ?? 0)}.</span>
+            <span className="sr-only">Muitas tentativas. Aguarde {spokenCountdown(status.lockout_secs ?? 0)}.</span>
+          </>
+        ) : (
+          error
+        )}
       </p>
       <p className="text-xs text-mute sm:col-span-3">
         Cada tentativa, certa ou errada, registra uma foto da webcam e uma captura de tela.
